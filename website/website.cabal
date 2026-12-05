@@ -1,13 +1,13 @@
+cabal-version:      2.4
 name:               website
 version:            0.1.0.0
 build-type:         Simple
-cabal-version:      >= 1.10
 
 executable site
   main-is:          site.hs
-  build-depends:   base
-                  ,hakyll == 4.*
+  build-depends:    base
                   , bytestring
+                  , hakyll >= 4.16 && < 5
                   , hjsmin
-  ghc-options:      -threaded -fllvm
+  ghc-options:      -threaded
   default-language: GHC2021
