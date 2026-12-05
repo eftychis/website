@@ -1,0 +1,15 @@
+# Compatibility wrapper for non-flake usage (`nix-build`).
+# The real definitions live in flake.nix.
+(import
+  (
+    let
+      lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+      node = lock.nodes.flake-compat.locked;
+    in
+    fetchTarball {
+      url = "https://github.com/${node.owner}/${node.repo}/archive/${node.rev}.tar.gz";
+      sha256 = node.narHash;
+    }
+  )
+  { src = ./.; }
+).defaultNix
