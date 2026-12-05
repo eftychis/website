@@ -1,9 +1,8 @@
 --------------------------------------------------------------------------------
 {-# LANGUAGE OverloadedStrings #-}
-import           Data.Monoid (mappend)
 import           Hakyll
 -- import           Hakyll.Contrib.LaTeX
-import qualified Data.ByteString.Lazy.Char8
+import qualified Data.ByteString.Lazy.Char8 as BL
 import qualified Text.Jasmine as Js
 
 --------------------------------------------------------------------------------
@@ -12,7 +11,7 @@ main = hakyll $ do
   match "images/*" $ do
     route   idRoute
     compile copyFileCompiler
-        
+
   match "css/*.css" $ do
     route   idRoute
     compile compressCssCompiler
@@ -27,100 +26,68 @@ main = hakyll $ do
       >>= loadAndApplyTemplate "templates/default.html" defaultContext
       >>= relativizeUrls
 
-    -- match "pages/*.markdown" $ do
-    --   route $ setExtension "html"
-    --   compile $ pandocCompiler
-    --       >>= loadAndApplyTemplate "templates/post.html"    postCtx
-    --       >>= loadAndApplyTemplate "templates/default.html" postCtx
-    --       >>= relativizeUrls
+  match "pubs/*.md" $ do
+    route $ setExtension "html"
+    compile $ pandocCompiler
+      >>= loadAndApplyTemplate "templates/pub.html"     postCtx
+      >>= loadAndApplyTemplate "templates/default.html" postCtx
+      >>= relativizeUrls
 
-    -- match "pages/*.tex" $ do
-    --   route $ setExtension "html"
-    --   compile $ do
-    --           -- renderFormulae <- initFormulaCompilerDataURI 1000 defaultEnv
-    --           pandocCompilerWithTransformM defaultHakyllReaderOptions defaultHakyllWriterOptions $ (initFormulaCompilerDataURI 1000 defaultEnv) defaultPandocFormulaOptions
-    --     -- >>= withItemBody (unixFilterLBS "rubber-pipe" ["-d"])
-    --     -- >>= loadAndApplyTemplate "templates/post.html"    postCtx
-    --     -- >>= loadAndApplyTemplate "templates/default.html" postCtx
-    --     -- >>= relativizeUrls
+  create ["archive.html"] $ do
+    route idRoute
+    compile $ do
+      posts <- recentFirst =<< loadAll "pages/*.markdown"
+      let archiveCtx =
+            listField "posts" postCtx (return posts) <>
+            constField "title" "Archives"            <>
+            defaultContext
 
-    -- match "pages/*.tex" $ do
-    --   route $ setExtension "pdf"
-    --   compile $ getResourceLBS--pandocCompiler-- getResourceLBS
-    --     >>= withItemBody (unixFilterLBS "rubber-pipe" ["-d"])
-    --     -- >>= loadAndApplyTemplate "templates/post.html"    postCtx
-    --     -- >>= loadAndApplyTemplate "templates/default.html" postCtx
-    --     -- >>= relativizeUrls
-
-
-    match "pubs/*" $ do
-      route $ setExtension "html"
-      compile $ pandocCompiler
-        >>= loadAndApplyTemplate "templates/pub.html"    postCtx
-        >>= loadAndApplyTemplate "templates/default.html" postCtx
+      makeItem ""
+        >>= loadAndApplyTemplate "templates/archive.html" archiveCtx
+        >>= loadAndApplyTemplate "templates/default.html" archiveCtx
         >>= relativizeUrls
 
-    create ["archive.html"] $ do
-        route idRoute
-        compile $ do
-            posts <- recentFirst =<< loadAll "pages/*"
-            let archiveCtx =
-                    listField "posts" postCtx (return posts) `mappend`
-                    constField "title" "Archives"            `mappend`
-                    defaultContext
+  create ["pubs.html"] $ do
+    route idRoute
+    compile $ do
+      pubs <- recentFirst =<< loadAll "pubs/*.md"
+      let archiveCtx =
+            listField "pubs" postCtx (return pubs) <>
+            constField "title" "Publication"       <>
+            defaultContext
 
-            makeItem ""
-                >>= loadAndApplyTemplate "templates/archive.html" archiveCtx
-                >>= loadAndApplyTemplate "templates/default.html" archiveCtx
-                >>= relativizeUrls
+      makeItem ""
+        >>= loadAndApplyTemplate "templates/pubs.html" archiveCtx
+        >>= loadAndApplyTemplate "templates/default.html" archiveCtx
+        >>= relativizeUrls
 
-    create ["pubs.html"] $ do
-        route idRoute
-        compile $ do
-            pubs <- recentFirst =<< loadAll "pubs/*"
-            let archiveCtx =
-                    listField "pubs" postCtx (return pubs) `mappend`
-                    constField "title" "Publication"            `mappend`
-                    defaultContext
+  match "index.html" $ do
+    route idRoute
+    compile $ do
+      posts <- recentFirst =<< loadAll "posts/*.markdown"
+      pubs <- recentFirst =<< loadAll "pubs/*.md"
+      let pubIndexCtx =
+            listField "posts" postCtx (return posts) <>
+            listField "pubs" postCtx (return pubs)   <>
+            constField "title" "Home"                <>
+            defaultContext
 
-            makeItem ""
-                >>= loadAndApplyTemplate "templates/pubs.html" archiveCtx
-                >>= loadAndApplyTemplate "templates/default.html" archiveCtx
-                >>= relativizeUrls
+      getResourceBody
+        >>= applyAsTemplate pubIndexCtx
+        >>= loadAndApplyTemplate "templates/default.html" pubIndexCtx
+        >>= relativizeUrls
 
-    match "index.html" $ do
-        route idRoute
-        compile $ do
-          posts <- recentFirst =<< loadAll "posts/*"
-          pubs <- recentFirst =<< loadAll "pubs/*"
-          let pubIndexCtx =
-                listField "posts" postCtx (return posts) `mappend`
-                listField "pubs" postCtx (return pubs) `mappend`
-                constField "title" "Home"                `mappend`
-                defaultContext
-            -- let pubIndexCtx =
-
-            --         constField "title" "Home"            `mappend`
-                    -- defaultContext
-          getResourceBody
-                >>= applyAsTemplate pubIndexCtx
-                -- >>= applyAsTemplate postIndexCtx
-                -- >>= loadAndApplyTemplate "templates/default.html" postIndexCtx
-                >>= loadAndApplyTemplate "templates/default.html" pubIndexCtx
-                >>= relativizeUrls
-
-    match "templates/*" $ compile templateBodyCompiler
+  match "templates/*" $ compile templateBodyCompiler
 
 
 --------------------------------------------------------------------------
 postCtx :: Context String
 postCtx =
-    dateField "date" "%B %e, %Y" `mappend`
+    dateField "date" "%B %e, %Y" <>
     defaultContext
 
-compressJsCompiler:: Compiler (Item String)
-compressJsCompiler=  do
-  let minifyJs= Data.ByteString.Lazy.Char8.unpack . Js.minify . Data.ByteString.Lazy.Char8.pack . itemBody
+compressJsCompiler :: Compiler (Item String)
+compressJsCompiler = do
+  let minifyJs = BL.unpack . Js.minify . BL.pack . itemBody
   s <- getResourceString
   return $ itemSetBody (minifyJs s) s
-  
