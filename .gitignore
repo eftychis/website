@@ -1,7 +1,10 @@
 _cache/
 _site/
 .stack-work/
+dist-newstyle/
+stack-work-backup/
 *~
 .DS_Store
 _ideas/
-website/
+result
+result-*
